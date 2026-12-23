@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import AntDesign from '@expo/vector-icons/AntDesign';
@@ -10,73 +10,75 @@ import { ListItem } from '../shared/components/ListItem';
 import { Header } from '../shared/components/Header';
 import { Footer } from '../shared/components/Footer';
 import { theme } from '../shared/themes/Theme';
-
-
-interface IListItem {
-  id: string;
-  rate: number;
-  datetime: number;
-  description: string;
-}
+import { getHumorItems } from '../shared/storage/HumorItems';
+import type { HumorItem } from '../shared/storage/HumorItems';
 
 export const HomePage = () => {
   const navigation = useNavigation<TNavigationScreenProps>();
   const { params } = useRoute<TRouteProps<'home'>>();
 
 
-  const [list, setList] = useState<IListItem[]>([]);
+  const [list, setList] = useState<HumorItem[]>([]);
   const [name, setName] = useState('');
 
 
   useEffect(() => {
-    if (params?.newName) {
-      setName(params?.newName || '');
+    if (params?.newName !== undefined) {
+      setName(params.newName);
     }
   }, [params?.newName]);
 
   useEffect(() => {
-    if (params?.newItem) {
-      setList(oldList => {
-        if (!params.newItem) return oldList;
+    const newItem = params?.newItem;
+    if (!newItem) return;
 
-        const index = oldList.findIndex(item => item.id === params.newItem?.id)
-        if (index < 0) return [...oldList, params.newItem];
+    setList(oldList => {
+      const index = oldList.findIndex(item => item.id === newItem.id);
+      if (index < 0) return [...oldList, newItem];
 
-        oldList.splice(index, 1, params.newItem);
-
-        return [...oldList];
-      });
-    }
+      return oldList.map(item => item.id === newItem.id ? newItem : item);
+    });
   }, [params?.newItem]);
 
   useEffect(() => {
-    if (params?.idDeleted) {
-      setList(oldList => {
-        if (!params?.idDeleted) return oldList;
+    const idDeleted = params?.idDeleted;
+    if (!idDeleted) return;
 
-        const index = oldList.findIndex(item => item.id === params?.idDeleted)
-        if (index < 0) return oldList;
-
-        oldList.splice(index, 1);
-
-        return [...oldList];
-      });
-    }
+    setList(oldList => oldList.filter(item => item.id !== idDeleted));
   }, [params?.idDeleted]);
 
   useEffect(() => {
-    AsyncStorage
-      .getItem('user-name')
+    let active = true;
+
+    AsyncStorage.getItem('user-name')
       .then(value => {
-        setName(value || '');
+        if (active) setName(value ?? '');
       })
+      .catch(error => {
+        console.error('Failed to load the saved user name.', error);
+        if (active) Alert.alert('Erro', 'Não foi possível carregar seu nome salvo.');
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    AsyncStorage
-      .getItem('humor-items')
-      .then(itemsAsString => !itemsAsString ? [] : JSON.parse(itemsAsString) as any[])
-      .then(items => setList(items))
+    let active = true;
+
+    getHumorItems()
+      .then(items => {
+        if (active) setList(items);
+      })
+      .catch(error => {
+        console.error('Failed to load saved humor records.', error);
+        if (active) Alert.alert('Erro', 'Não foi possível carregar seus registros de humor.');
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
 
@@ -126,21 +128,19 @@ export const HomePage = () => {
 
           {name && (
             <View style={styles.footerStarContainer}>
-              <TouchableOpacity onPress={() => navigation.navigate('detail', { rate: 1 })}>
-                <AntDesign name="star" size={36} color={theme.colors.textPlaceholder} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => navigation.navigate('detail', { rate: 2 })}>
-                <AntDesign name="star" size={36} color={theme.colors.textPlaceholder} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => navigation.navigate('detail', { rate: 3 })}>
-                <AntDesign name="star" size={36} color={theme.colors.textPlaceholder} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => navigation.navigate('detail', { rate: 4 })}>
-                <AntDesign name="star" size={36} color={theme.colors.textPlaceholder} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => navigation.navigate('detail', { rate: 5 })}>
-                <AntDesign name="star" size={36} color={theme.colors.textPlaceholder} />
-              </TouchableOpacity>
+              {Array.from({ length: 5 }, (_, index) => {
+                const rate = index + 1;
+                return (
+                  <TouchableOpacity
+                    key={rate}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Registrar humor com ${rate} ${rate === 1 ? 'estrela' : 'estrelas'}`}
+                    onPress={() => navigation.navigate('detail', { rate })}
+                  >
+                    <AntDesign name="star" size={36} color={theme.colors.textPlaceholder} />
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           )}
         </View>

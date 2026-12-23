@@ -18,6 +18,8 @@ export const ListItem = ({ rate, datetime, description, onPress }: IListItemProp
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.6}
+      accessibilityRole="button"
+      accessibilityLabel={`Humor de ${format(new Date(datetime), "dd/MM/yyyy 'às' HH:mm")}, avaliação ${rate} de 5`}
       style={styles.container}
     >
       <Text style={styles.dateTimeText}>

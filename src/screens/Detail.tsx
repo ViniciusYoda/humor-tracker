@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import DateTimePickerModal from "react-native-modal-datetime-picker";
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { v4 as uuid } from 'uuid';
@@ -12,6 +11,7 @@ import { TNavigationScreenProps, TRouteProps } from '../Routes';
 import { BaseInput } from '../shared/components/BaseInput';
 import { Button } from '../shared/components/Button';
 import { theme } from '../shared/themes/Theme';
+import { getHumorItems, saveHumorItems } from '../shared/storage/HumorItems';
 
 
 export const DetailPage = () => {
@@ -24,22 +24,44 @@ export const DetailPage = () => {
   const [datetime, setDatetime] = useState(new Date());
   const [description, setDescription] = useState('');
   const [rate, setRate] = useState(params.rate || 1);
+  const [isLoadingItem, setIsLoadingItem] = useState(Boolean(params.id));
 
 
   useEffect(() => {
-    if (params.id) {
-      AsyncStorage
-        .getItem('humor-items')
-        .then(itemsAsString => !itemsAsString ? [] : JSON.parse(itemsAsString) as any[])
-        .then(items => {
-          const itemToUpdate = items.find(item => item.id === params.id);
-          if (!itemToUpdate) return;
-
-          setRate(itemToUpdate.rate);
-          setDescription(itemToUpdate.description);
-          setDatetime(new Date(itemToUpdate.datetime));
-        });
+    if (!params.id) {
+      setIsLoadingItem(false);
+      return;
     }
+
+    let active = true;
+    setIsLoadingItem(true);
+
+    const loadItem = async () => {
+      try {
+        const item = (await getHumorItems()).find(item => item.id === params.id);
+        if (!active) return;
+
+        if (!item) {
+          Alert.alert('Registro não encontrado', 'Você ainda pode salvar os dados como um novo registro.');
+          return;
+        }
+
+        setRate(item.rate);
+        setDescription(item.description);
+        setDatetime(new Date(item.datetime));
+      } catch (error) {
+        console.error('Failed to load the humor record.', error);
+        if (active) Alert.alert('Erro', 'Não foi possível carregar este registro.');
+      } finally {
+        if (active) setIsLoadingItem(false);
+      }
+    };
+
+    void loadItem();
+
+    return () => {
+      active = false;
+    };
   }, [params.id]);
 
 
@@ -52,43 +74,58 @@ export const DetailPage = () => {
     };
 
     try {
-      const items = await AsyncStorage
-        .getItem('humor-items')
-        .then(itemsAsString => !itemsAsString ? [] : JSON.parse(itemsAsString) as any[]);
+      const items = await getHumorItems();
 
       if (params.id) {
         const index = items.findIndex(item => item.id === params.id);
         if (index < 0) {
           items.unshift(newItemOrUpdated);
-          return;
+        } else {
+          items[index] = newItemOrUpdated;
         }
-
-        items.splice(index, 1, newItemOrUpdated);
       } else {
         items.unshift(newItemOrUpdated);
       }
 
-      await AsyncStorage.setItem('humor-items', JSON.stringify(items));
+      await saveHumorItems(items);
 
       navigation.popTo('home', { newItem: newItemOrUpdated });
-    } catch (e) {
-      // saving error
+    } catch (error) {
+      console.error('Failed to save the humor record.', error);
+      Alert.alert('Erro', 'Não foi possível salvar seu registro. Tente novamente.');
     }
   }
 
-  const handleDelete = async () => {
-    const items = await AsyncStorage
-      .getItem('humor-items')
-      .then(itemsAsString => !itemsAsString ? [] : JSON.parse(itemsAsString) as any[]);
+  const deleteItem = async (id: string) => {
+    try {
+      const items = await getHumorItems();
+      const updatedItems = items.filter(item => item.id !== id);
 
-    const index = items.findIndex(item => item.id === params.id);
+      if (updatedItems.length === items.length) {
+        Alert.alert('Registro não encontrado', 'Nenhum registro foi excluído.');
+        return;
+      }
 
-    items.splice(index, 1);
+      await saveHumorItems(updatedItems);
+      navigation.popTo('home', { idDeleted: id });
+    } catch (error) {
+      console.error('Failed to delete the humor record.', error);
+      Alert.alert('Erro', 'Não foi possível excluir o registro. Tente novamente.');
+    }
+  }
 
+  const handleDelete = () => {
+    const id = params.id;
+    if (!id) return;
 
-    await AsyncStorage.setItem('humor-items', JSON.stringify(items));
-
-    navigation.popTo('home', { idDeleted: params.id });
+    Alert.alert(
+      'Excluir registro?',
+      'Esta ação não pode ser desfeita.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Excluir', style: 'destructive', onPress: () => { void deleteItem(id); } },
+      ],
+    );
   }
 
 
@@ -99,41 +136,23 @@ export const DetailPage = () => {
       </Text>
 
       <View style={styles.footerStarContainer}>
-        <TouchableOpacity onPress={() => setRate(1)}>
-          <AntDesign
-            size={36}
-            name="star"
-            color={rate >= 1 ? theme.colors.highlight : theme.colors.textPlaceholder}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setRate(2)}>
-          <AntDesign
-            size={36}
-            name="star"
-            color={rate >= 2 ? theme.colors.highlight : theme.colors.textPlaceholder}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setRate(3)}>
-          <AntDesign
-            size={36}
-            name="star"
-            color={rate >= 3 ? theme.colors.highlight : theme.colors.textPlaceholder}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setRate(4)}>
-          <AntDesign
-            size={36}
-            name="star"
-            color={rate >= 4 ? theme.colors.highlight : theme.colors.textPlaceholder}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setRate(5)}>
-          <AntDesign
-            size={36}
-            name="star"
-            color={rate >= 5 ? theme.colors.highlight : theme.colors.textPlaceholder}
-          />
-        </TouchableOpacity>
+        {Array.from({ length: 5 }, (_, index) => {
+          const value = index + 1;
+          return (
+            <TouchableOpacity
+              key={value}
+              accessibilityRole="button"
+              accessibilityLabel={`Avaliar humor com ${value} ${value === 1 ? 'estrela' : 'estrelas'}`}
+              onPress={() => setRate(value)}
+            >
+              <AntDesign
+                size={36}
+                name="star"
+                color={rate >= value ? theme.colors.highlight : theme.colors.textPlaceholder}
+              />
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       <BaseInput label='Data e hora' asButton onPress={() => setShowDateTimePicker(true)}>
@@ -170,7 +189,13 @@ export const DetailPage = () => {
 
       <View style={styles.actionsContainer}>
         {params.id && (
-          <Button variant='outlined' color={theme.colors.error} onPress={handleDelete}>
+          <Button
+            variant='outlined'
+            color={theme.colors.error}
+            accessibilityLabel="Excluir registro"
+            disabled={isLoadingItem}
+            onPress={handleDelete}
+          >
             <AntDesign
               size={18}
               name="delete"
@@ -187,6 +212,7 @@ export const DetailPage = () => {
         <Button
           grow
           title='Salvar'
+          disabled={isLoadingItem}
           onPress={handleSave}
         />
       </View>

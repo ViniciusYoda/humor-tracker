@@ -7,17 +7,23 @@ interface IButtonProps {
   title?: string;
   color?: string;
   grow?: boolean;
+  disabled?: boolean;
+  accessibilityLabel?: string;
   onPress?: () => void;
   children?: React.ReactNode;
   variant?: 'contained' | 'outlined';
 }
-export const Button = ({ children, title, grow, color, variant = 'contained', onPress }: IButtonProps) => {
+export const Button = ({ children, title, grow, color, variant = 'contained', disabled, accessibilityLabel, onPress }: IButtonProps) => {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => ({
         ...styles.button,
         ...(grow ? { flexGrow: 1 } : {}),
+        ...(disabled ? styles.buttonDisabled : {}),
         ...(pressed ? styles.buttonPressed : {}),
         ...(variant === 'contained' ? styles.buttonContained : {}),
         ...(variant === 'outlined'
@@ -54,6 +60,9 @@ const styles = StyleSheet.create({
   },
   buttonPressed: {
     opacity: 0.8,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
   },
   buttonContained: {
     backgroundColor: theme.colors.primary,

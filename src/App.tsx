@@ -6,7 +6,9 @@ import 'react-native-get-random-values';
 import { AppRoutes } from './Routes';
 
 
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync().catch(error => {
+  console.error('Failed to keep the splash screen visible.', error);
+});
 
 export default function App() {
   const [loaded, err] = useFonts({
@@ -17,13 +19,17 @@ export default function App() {
 
   useEffect(() => {
     if (loaded || err) {
-      SplashScreen.hideAsync();
+      void SplashScreen.hideAsync().catch(error => {
+        console.error('Failed to hide the splash screen.', error);
+      });
     }
   }, [loaded, err]);
 
+  useEffect(() => {
+    if (err) console.error('Failed to load app fonts.', err);
+  }, [err]);
 
-
-  if (!loaded && err) {
+  if (!loaded && !err) {
     return null;
   }
 

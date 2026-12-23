@@ -2,23 +2,17 @@ import { createNativeStackNavigator, NativeStackNavigationProp } from '@react-na
 import { NavigationContainer, RouteProp } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { HumorItem } from './shared/storage/HumorItems';
 import { SetUserNamePage } from './screens/SetUseName';
 import { DetailPage } from './screens/Detail';
 import { theme } from './shared/themes/Theme';
 import { HomePage } from './screens/Home';
 
 
-type THumorItem = {
-  id: string;
-  rate: number;
-  datetime: number;
-  description: string;
-}
-
 type TScreenDefinitions = {
   setUserName: undefined;
   detail: { rate?: number, id?: string };
-  home: { newName?: string, idDeleted?: string, newItem?: THumorItem } | undefined;
+  home: { newName?: string, idDeleted?: string, newItem?: HumorItem } | undefined;
 }
 
 const Stack = createNativeStackNavigator<TScreenDefinitions>();
